@@ -1,0 +1,40 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>لودو الملوك</title>
+<style>*{box-sizing:border-box;font-family:system-ui,sans-serif}body{margin:0;background:radial-gradient(circle at 50% 0,#5b2a86,#160a2e 70%);color:#fff;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:10px}h1{margin:4px;font-size:28px;color:#ffd54a;text-shadow:0 2px 8px #000}#msg{min-height:24px;font-weight:700}#wrap{position:relative;width:min(96vw,520px);aspect-ratio:1;background:#fff;border:6px solid #d4af37;border-radius:14px;box-shadow:0 12px 40px #0009;overflow:hidden}.cell{position:absolute;width:6.666%;height:6.666%;border:1px solid #0002;background:#fff}.pawn{position:absolute;width:5.4%;height:5.4%;border-radius:50% 50% 50% 8px;transform:rotate(-45deg);border:2px solid #fff;box-shadow:0 3px 6px #0008;transition:left .25s,top .25s;z-index:5;cursor:pointer}.pawn.sel{outline:3px solid gold;z-index:9}#bar{display:flex;gap:12px;align-items:center;margin:12px}#dice{width:64px;height:64px;font-size:42px;border-radius:14px;border:3px solid #d4af37;background:#fff;color:#222;cursor:pointer}button.act{background:linear-gradient(#ffd54a,#f39c12);border:0;padding:12px 22px;border-radius:24px;font-size:18px;font-weight:800;cursor:pointer}</style></head>
+<body><h1>👑 لودو الملوك</h1><div id="msg">دورك يا سمير — ارمِ النرد</div><div id="wrap"></div>
+<div id="bar"><button id="dice">🎲</button><button class="act" id="roll">ارمِ النرد</button><button class="act" id="sound">🔊</button></div>
+<script>
+const track=[[1,6],[2,6],[3,6],[4,6],[5,6],[6,5],[6,4],[6,3],[6,2],[6,1],[6,0],[7,0],[8,0],[8,1],[8,2],[8,3],[8,4],[8,5],[9,6],[10,6],[11,6],[12,6],[13,6],[14,6],[14,7],[14,8],[13,8],[12,8],[11,8],[10,8],[9,8],[8,9],[8,10],[8,11],[8,12],[8,13],[8,14],[7,14],[6,14],[6,13],[6,12],[6,11],[6,10],[6,9],[5,8],[4,8],[3,8],[2,8],[1,8],[0,8],[0,7],[0,6]];
+const colors=['#e53935','#43a047','#fdd835','#1e88e5'],names=['أنت','الأخضر','الأصفر','الأزرق'],starts=[0,13,26,39];
+const homes=[[[1,7],[2,7],[3,7],[4,7],[5,7]],[[7,1],[7,2],[7,3],[7,4],[7,5]],[[13,7],[12,7],[11,7],[10,7],[9,7]],[[7,13],[7,12],[7,11],[7,10],[7,9]]];
+const bases=[[[1.5,1.5],[3.5,1.5],[1.5,3.5],[3.5,3.5]],[[10.5,1.5],[12.5,1.5],[10.5,3.5],[12.5,3.5]],[[10.5,10.5],[12.5,10.5],[10.5,12.5],[12.5,12.5]],[[1.5,10.5],[3.5,10.5],[1.5,12.5],[3.5,12.5]]];
+const safe=new Set([0,8,13,21,26,34,39,47]);
+let pawns=[[-1,-1,-1,-1],[-1,-1,-1,-1],[-1,-1,-1,-1],[-1,-1,-1,-1]],turn=0,dice=0,waiting=false,snd=true,AC;
+const wrap=document.getElementById('wrap'),msg=document.getElementById('msg');
+function beep(f=600,d=.12){if(!snd)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();let o=AC.createOscillator(),g=AC.createGain();o.frequency.value=f;g.gain.value=.15;o.connect(g);g.connect(AC.destination);o.start();g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);o.stop(AC.currentTime+d)}catch(e){}}
+function board(){wrap.innerHTML='';for(let y=0;y<15;y++)for(let x=0;x<15;x++){let c=document.createElement('div');c.className='cell';c.style.left=x*6.666+'%';c.style.top=y*6.666+'%';
+if(x<6&&y<6)c.style.background='#ffcdd2';else if(x>8&&y<6)c.style.background='#c8e6c9';else if(x>8&&y>8)c.style.background='#fff9c4';else if(x<6&&y>8)c.style.background='#bbdefb';
+if(x>=6&&x<=8&&y>=6&&y<=8)c.style.background='linear-gradient(45deg,#e53935,#fdd835,#43a047,#1e88e5)';
+homes.forEach((h,i)=>h.forEach(p=>{if(p[0]==x&&p[1]==y)c.style.background=colors[i]}));
+track.forEach((p,i)=>{if(p[0]==x&&p[1]==y&&safe.has(i)){c.textContent='★';c.style.color='#f39c12';c.style.textAlign='center'}});
+wrap.appendChild(c)}
+pawns.forEach((ps,pl)=>ps.forEach((pos,i)=>{let d=document.createElement('div');d.className='pawn'+(waiting&&pl==0&&canMove(pl,pos)?' sel':'');d.style.background='radial-gradient(circle at 35% 35%,#fff8,'+colors[pl]+' 55%)';
+let xy=pos==-1?bases[pl][i]:pos>=56?[7,7]:pos>=51?homes[pl][pos-51]:track[(starts[pl]+pos)%52];
+let same=pawns.flatMap((q,pp)=>q.map((v,ii)=>[pp,ii,v])).filter(a=>a[2]==pos&&pos>=0&&pos<51);let off=same.length>1?(same.findIndex(a=>a[0]==pl&&a[1]==i)-same.length/2)*.18:0;
+d.style.left=(xy[0]+.63+off)*6.666+'%';d.style.top=(xy[1]+.63)*6.666+'%';d.onclick=()=>humanMove(i);wrap.appendChild(d)}))}
+function canMove(pl,pos){return pos==-1?dice==6:pos+dice<=56}
+function moves(pl){return pawns[pl].map((p,i)=>i).filter(i=>canMove(pl,pawns[pl][i]))}
+function applyMove(pl,i){let p=pawns[pl][i];pawns[pl][i]=p==-1?0:p+dice;let np=pawns[pl][i],captured=false;
+if(np<51){let abs=(starts[pl]+np)%52;if(!safe.has(abs))pawns.forEach((ps,op)=>{if(op!=pl)ps.forEach((v,j)=>{if(v>=0&&v<51&&(starts[op]+v)%52==abs){ps[j]=-1;captured=true}})})}
+beep(captured?180:np>=56?990:520,.18);board();
+if(pawns[pl].every(v=>v>=56)){msg.textContent='🏆 فاز '+names[pl]+'!';beep(880,.5);return true}
+if(dice==6||captured||np>=56){msg.textContent=names[pl]+' له دور إضافي!';return false}
+turn=(turn+1)%4;return false}
+function roll(){if(waiting)return;dice=1+Math.floor(Math.random()*6);document.getElementById('dice').textContent=['⚀','⚁','⚂','⚃','⚄','⚅'][dice-1];beep(300+dice*60,.1);
+let ms=moves(turn);if(!ms.length){msg.textContent=names[turn]+' رمى '+dice+' ولا حركة ممكنة';setTimeout(()=>{turn=(turn+1)%4;next()},800);board();return}
+if(turn==0){waiting=true;msg.textContent='رميت '+dice+' — المس قطعة مضيئة';board()}else{msg.textContent=names[turn]+' رمى '+dice;setTimeout(()=>{let i=ms[Math.floor(Math.random()*ms.length)];let done=applyMove(turn,i);if(!done)next()},700)}}
+function humanMove(i){if(!waiting||turn!=0||!canMove(0,pawns[0][i]))return;waiting=false;let done=applyMove(0,i);if(!done)next()}
+function next(){board();if(turn!=0){msg.textContent='دور '+names[turn]+'…';setTimeout(roll,700)}else msg.textContent='دورك يا سمير — ارمِ النرد'}
+document.getElementById('roll').onclick=()=>{if(turn==0)roll()};document.getElementById('dice').onclick=()=>{if(turn==0)roll()};
+document.getElementById('sound').onclick=e=>{snd=!snd;e.target.textContent=snd?'🔊':'🔇'};
+board();
+</script></body></html>
